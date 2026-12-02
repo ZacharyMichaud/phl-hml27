@@ -83,8 +83,8 @@ BODY = """
     <p><b>Moves and development.</b> Moves are what a GM did: trades, the draft, free agency, re-signings and waivers. Development is what the players did: ratings going up or down, and the yearly rollovers. "Moves only" grades the first without the second.</p>
     <p><b>Picks.</b> Pick value isn't graded by itself. A pick counts when it is traded, at its value that day, or used: the player drafted is set against the value of the slot he was taken in. A pick that gains value because its team sinks in the standings earns nothing.</p>
     <p><b>Where things land.</b> Trades are valued just before they happen, without the 5% the trade screen adds to one side; what a player gains or loses after a trade is development for his new team. Contracts lose a year at the draft, which counts with the season rather than the draft. The summer rollover ages everyone a year and sits in the offseason.</p>
-    <p><b>Estimates.</b> The game stores a player's value only when someone looks at him, so most saves hold few. A value comes from the save when it is stored there; otherwise it is copied from another save where the same player had the same rating, potential, contract and season; otherwise it is estimated from his own earlier value or from similar players.</p>
-    <table class="cover" id="cover"><thead><tr><th>Save</th><th class="num">Players</th><th class="num">Stored</th><th class="num">Copied</th><th class="num">Estimated</th></tr></thead><tbody></tbody></table>
+    <p><b>Values not stored.</b> The game stores a player's value only when someone looks at him, so most saves hold few. A value comes from the save when it is stored there; otherwise it is the value the game would give him that day, worked out from his rating, badge, contract and age the way the game does. Worked out that way, the stored values come back the same 98% of the time or more in every save from October to March. Until Dec 2, 2026 a value not stored was copied from another save or estimated from similar players, so every period's numbers moved a little that day.</p>
+    <table class="cover" id="cover"><thead><tr><th>Save</th><th class="num">Players</th><th class="num">Stored</th><th class="num">Worked out</th><th class="num">Other</th></tr></thead><tbody></tbody></table>
   </section>
 """
 
@@ -141,7 +141,7 @@ SCRIPT = r"""
   fillTeams($('t-pick'), picked, D.names);
   $('t-pick').addEventListener('change', (e) => pick(e.target.value));
   addEventListener('hashchange', () => { const c = hashTeam(); if (c && c !== picked) pick(c); });
-  $('cover').tBodies[0].innerHTML = D.coverage.map((c) => `<tr><td>${fmtDate(c.day)}</td><td class="num">${c.players.toLocaleString('en-CA')}</td><td class="num">${c.stored.toLocaleString('en-CA')}</td><td class="num">${c.copied.toLocaleString('en-CA')}</td><td class="num">${c.estimated.toLocaleString('en-CA')}</td></tr>`).join('');
+  $('cover').tBodies[0].innerHTML = D.coverage.map((c) => `<tr><td>${fmtDate(c.day)}</td><td class="num">${c.players.toLocaleString('en-CA')}</td><td class="num">${c.stored.toLocaleString('en-CA')}</td><td class="num">${(c.formula || 0).toLocaleString('en-CA')}</td><td class="num">${(c.copied + c.estimated).toLocaleString('en-CA')}</td></tr>`).join('');
   drawGrades(); drawTeam();
   if (hashTeam()) $('team').scrollIntoView();
 """
