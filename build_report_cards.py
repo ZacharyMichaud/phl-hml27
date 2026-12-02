@@ -453,7 +453,7 @@ for d in ledger:
 def build_cards(deal_ids):
     team_leagues = state["leagues"]
     pick_list = {f"{p['Year']}{p['Round']:02d}{p['Original']:02d}": p for p in state["picks"]}
-    season0 = save_day.year if save_day.month >= 7 else save_day.year - 1
+    season0 = site_pages.contract_season(save_day, state["picks"])  # contracts roll at the draft, not July 1
     per_round = len(code)
     drafted = {}
     for pid, p in PL.items():

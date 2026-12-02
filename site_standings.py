@@ -165,7 +165,7 @@ def build(ctx):
     # the team whose own 1st of the coming draft has Total 1, or after the draft the original team in the first pick's PickId (YYYYRRTT).
     won = None
     if lg.get("LotteryDone"):
-        draft = (ctx.sl.get("Year") or ctx.season0) + 1
+        draft = ctx.year + 1
         top = next((p for p in lg["PickList"] if p.get("Year") == draft and p.get("Round") == 1 and p.get("Total") == 1), None)
         if top:
             won = ctx.code.get(top.get("Original"))
@@ -179,7 +179,7 @@ def build(ctx):
             for r in rows:
                 r["first"] = 100.0 if r["code"] == won else 0.0
     data = dict(ctx.base(), teams=rows, confs=[c.get("Name", "") for c in lg["Conferences"]], divs=[d.get("Name", "") for d in lg["Divisions"]],
-                played=len(played), left=len(todo), sims=sims, season=ctx.season_label(), ot=round(100 * OT_SHARE, 1),
+                played=len(played), left=len(todo), sims=sims, season=sp.season_name(ctx.year), ot=round(100 * OT_SHARE, 1),
                 lottery=[round(100 * x, 1) for x in lot], byConf=per_conf if by_conf else 0, lotteryWon=won)
     return site_shell.page("standings", "PHL standings", "Standings, shot share, luck and the playoff race in the HLM27 league.", BODY, data, SCRIPT, CSS), \
         f"{len(played)} games played, {len(todo)} to play, {sims:,} simulated seasons"

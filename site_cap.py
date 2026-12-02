@@ -24,6 +24,9 @@ def hits(c):
 def build(ctx):
     lg, ufa_age, ufa_seasons = ctx.lg, ctx.sl.get("REQUIRED_UFA_AGE", 27), ctx.sl.get("REQUIRED_UFA_SEASON_EXPERIENCE", 7)
     teams, most = [], 1
+    # From the draft the contracts count from next season, but the save keeps last season's running charge
+    # (AccumulatedSalaryCap) until the September rollover: nothing of the new season is charged yet.
+    new_season = ctx.season0 > ctx.year
     for tid, code in sorted(ctx.code.items(), key=lambda kv: kv[1]):
         t = lg["TeamList"][str(tid)]
         players = []
@@ -52,9 +55,11 @@ def build(ctx):
                 who = ctx.PL.get(str(c.get("PlayerId")))
                 dead.append({"n": sp.full_name(who) if who else c.get("PlayerName") or "?", "kind": "Salary kept in a trade" if c.get("IsRetainedContract") else "Buyout or carried over", "h": h})
                 most = max(most, len(h))
-        teams.append({"code": code, "accrued": t.get("AccumulatedSalaryCap") or 0, "players": players, "dead": dead})
+        teams.append({"code": code, "accrued": 0 if new_season else t.get("AccumulatedSalaryCap") or 0, "players": players, "dead": dead})
     cfg = lg["ConfigOrDefault"]
-    data = dict(ctx.base(), cap=lg["HardSalaryCap"], days=lg.get("SeasonDayId") or 0, length=cfg.get("SeasonLenght") or 187,
+    length = cfg.get("SeasonLenght") or 187
+    days = 0 if new_season else min(lg.get("SeasonDayId") or 0, length)  # the count ends the season one day past its length
+    data = dict(ctx.base(), cap=lg["HardSalaryCap"], days=days, length=length,
                 seasons=[ctx.season_label(k) for k in range(most)], roster=ctx.sl.get("MAX_ON_ROSTER", 23), contracts=cfg.get("MaxContract", 50),
                 faYear=ctx.season0 + 1, teams=teams)
     n = sum(len(t["players"]) for t in teams)
@@ -139,7 +144,7 @@ BODY = """
   <section id="method" class="method">
     <div class="head"><h2>How to read it</h2></div>
     <p><b>Cap hit.</b> Every contract on a team's NHL roster, plus dead cap: salary it kept on a player it traded, and buyouts. Contracts in the minors, junior or Europe don't count, and neither do unsigned draft picks. Space is the cap less that total; a negative number is a team over the cap.</p>
-    <p><b>By the day.</b> The game charges the cap one day at a time over the <span id="m-len"></span>-day season. "Charged so far" is the game's own running total for the team; "On pace for" adds today's roster for every day that is left.</p>
+    <p><b>By the day.</b> The game charges the cap one day at a time over the <span id="m-len"></span>-day season. "Charged so far" is the game's own running total for the team; "On pace for" adds today's roster for every day that is left. From the draft on, the contracts count toward next season, so nothing of it is charged yet and "On pace for" is today's roster for the whole season.</p>
     <p><b>Later seasons.</b> What today's NHL roster and dead cap already commit, with signed extensions counted from the season they start. They are set against today's cap, since next season's cap isn't known yet.</p>
     <p><b>Free agents.</b> A player is unrestricted at <span id="m-age"></span> or after seven NHL seasons, restricted otherwise. That is worked out here from the league's free-agency settings, not read from the game, so treat a borderline case with care.</p>
   </section>
