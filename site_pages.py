@@ -14,10 +14,10 @@ import datetime
 import glob
 import gzip
 import json
+import struct
 import os
 import re
 import zipfile
-from fractions import Fraction
 
 import site_shell
 
@@ -53,21 +53,33 @@ def group(p):
     return "D" if (p.get("Positions") or [0])[0] in (3, 4) else "F"
 
 
-def overall(p):
+def f32(x):
+    """The game blends the overall in single precision."""
+    return struct.unpack("<f", struct.pack("<f", x))[0]
+
+
+def rating(p, mod=0):
+    """A player's overall worked out the game's way: a modifier goes on Offense and Defense (each held to 99) before they
+    blend, the blend is in single precision, and halves round to even. Goalies: BaseDefense plus the modifier."""
     g = group(p)
     if g == "G":
-        return round(p.get("BaseDefense", 0))
+        return int(p.get("BaseDefense") or 0) + mod
     w = OVR_WEIGHTS.get((g, p.get("_PlayerType") or 0), 50)
-    x = (w * Fraction(str(p.get("BaseOffense", 0))) + (100 - w) * Fraction(str(p.get("BaseDefense", 0)))) / 100
-    q, r = divmod(x, 1)
-    return int(q) + (1 if r > Fraction(1, 2) or (r == Fraction(1, 2) and q % 2) else 0)
+    o, d = min(99, int(p.get("BaseOffense") or 0) + mod), min(99, int(p.get("BaseDefense") or 0) + mod)
+    return round(f32(f32(o * f32(w / 100)) + f32(d * f32((100 - w) / 100))))
+
+
+def overall(p):
+    """The rating underneath: the overall with no modifier. Progression and the race model use it."""
+    return rating(p)
 
 
 def shown(p):
-    """The overall the game shows today: overall() plus the temporary modifier the game adds for a hot or cold streak
-    or for playing hurt (AttributeBoost.Value). The progression mails carry the same number. overall() alone is the
-    rating underneath, which is what progression and the race model use."""
-    return overall(p) + ((p.get("AttributeBoost") or {}).get("Value") or 0)
+    """The overall the game shows today: the rating with the temporary modifier the game adds for a hot or cold streak
+    or for playing hurt (AttributeBoost.Value). It goes on Offense and Defense before they blend, so a player whose
+    rating is exactly x.5 shows 0 or 2 off his rounded rating with a modifier of 1, not 1. The progression mails carry
+    the same number."""
+    return rating(p, (p.get("AttributeBoost") or {}).get("Value") or 0)
 
 
 def age_on(p, day):

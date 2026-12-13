@@ -80,15 +80,12 @@ GM_NAMES = {}
 # from completed training and the season rollover. Those mails sit in every save, so
 # the overall on any date is the nearest earlier save's overall plus the changes
 # reported up to that date. On a tick day the tick lands before that day's trades.
-# The game shows that rating plus a temporary modifier (a hot or cold streak, or
+# The game shows that rating with a temporary modifier (a hot or cold streak, or
 # playing hurt; see shown()), which only a save records, so the card adds it when a
 # save from the trade day exists.
 TRADE_MARKUP_FROM_PARTICIPANT = 1
 POSITIONS = {0: "LW", 1: "C", 2: "RW", 3: "LD", 4: "RD", 5: "G"}
 JUNIOR, COLLEGE = {"2", "3", "4"}, {"5", "6", "7", "8", "9", "10"}
-# Overall = offence/defence blend by player type (goalies: their one rating), halves to even.
-OVR_WEIGHTS = {("F", 1): 70, ("F", 2): 70, ("F", 7): 60, ("F", 0): 30, ("F", 3): 35,
-               ("D", 4): 50, ("D", 5): 65, ("D", 6): 25}
 # Potential tiers (save's _Potential, 0 = best) and the badge colour, which the game
 # sets from motivation (_Motivation; 5 = potential reached, shown grey).
 POTENTIAL = {"F": ["Franchise", "Elite", "Top 6 F", "Top 9 F", "4th line", "Depth", "Minor", "Semipro", "Amateur"],
@@ -147,17 +144,14 @@ def pos_group(p):
 
 
 def overall(p):
-    g = pos_group(p)
-    if g == "G":
-        return round(p.get("BaseDefense", 0))
-    w = OVR_WEIGHTS.get((g, p.get("_PlayerType") or 0), 50)
-    return round((w * p.get("BaseOffense", 0) + (100 - w) * p.get("BaseDefense", 0)) / 100)
+    """The rating underneath (site_pages.rating, no modifier), which the mails' ticks move."""
+    return site_pages.rating(p)
 
 
 def shown(p):
-    """The overall the game shows on the save's day: overall() plus the temporary modifier the game adds for a hot or cold
-    streak or for playing hurt (AttributeBoost.Value). overall() alone is the rating underneath, which the mails' ticks move."""
-    return overall(p) + (p.get("Boost") or 0)
+    """The overall the game shows on the save's day: the rating with the temporary modifier the game adds for a hot or cold
+    streak or for playing hurt (AttributeBoost.Value), which goes on Offense and Defense before they blend (site_pages.shown)."""
+    return site_pages.rating(p, p.get("Boost") or 0)
 
 
 def season_of(day):
@@ -556,7 +550,7 @@ def build_cards(deal_ids):
         if src is not None:
             o = ovr_on(pid, day)
             same = next((pl[pid] for d, pl in reversed(snaps) if d == day and pid in pl), None)
-            m["ot"], m["at"] = (o + (same.get("Boost") or 0) if o is not None and same else o), age_on(src, day)
+            m["ot"], m["at"] = (o - overall(same) + shown(same) if o is not None and same else o), age_on(src, day)
 
     def from_history(tid):
         t = history[tid]
